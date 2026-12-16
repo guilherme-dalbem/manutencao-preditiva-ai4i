@@ -17,6 +17,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from features import ATRIBUTO_CATEGORICO, ATRIBUTOS_NUMERICOS  # noqa: E402
 
 CAMINHO_MODELO = Path(__file__).resolve().parents[1] / "models" / "modelo_falha.joblib"
+RISCO_MODERADO = 0.03  # abaixo do limiar, mas bem acima da taxa típica de falha
 
 
 def prever(leituras: pd.DataFrame, caminho_modelo=CAMINHO_MODELO) -> pd.DataFrame:
@@ -31,9 +32,10 @@ def prever(leituras: pd.DataFrame, caminho_modelo=CAMINHO_MODELO) -> pd.DataFram
     entrada = leituras[ATRIBUTOS_NUMERICOS + [ATRIBUTO_CATEGORICO]]
     prob = pipeline.predict_proba(entrada)[:, 1]
     resultado = leituras.copy()
-    resultado["prob_falha"] = prob.round(3)
+    resultado["prob_falha"] = prob.round(4)
     resultado["recomendacao"] = [
         "Risco elevado de falha: priorizar inspeção" if p >= limiar
+        else "Risco moderado: acompanhar de perto" if p >= RISCO_MODERADO
         else "Provavelmente sem falha: manter monitoramento"
         for p in prob
     ]

@@ -15,6 +15,7 @@ import streamlit as st
 import xgboost as xgb
 
 RAIZ = Path(__file__).resolve().parent
+RISCO_MODERADO = 0.03  # abaixo do limiar, mas bem acima da taxa típica de falha
 sys.path.append(str(RAIZ / "src"))
 from features import (  # noqa: E402
     ATRIBUTO_CATEGORICO,
@@ -47,6 +48,7 @@ TEXTOS = {
         "prob": "Probabilidade de falha",
         "limiar": "Limiar de decisão",
         "alto": "⚠️ Risco elevado de falha: priorizar inspeção.",
+        "moderado": "🔶 Risco moderado: abaixo do limiar de inspeção, mas vale acompanhar de perto.",
         "baixo": "✅ Provavelmente sem falha: manter monitoramento.",
         "aviso": "O modelo prioriza inspeções; ele não substitui a avaliação da equipe de manutenção.",
         "fisicos": "Grandezas físicas calculadas",
@@ -62,6 +64,7 @@ TEXTOS = {
         "lote_resumo": "{n} máquinas analisadas, {k} com risco elevado de falha.",
         "lote_baixar": "Baixar resultado",
         "rec_alto": "Risco elevado: priorizar inspeção",
+        "rec_moderado": "Risco moderado: acompanhar",
         "rec_baixo": "Provavelmente sem falha",
         "rodape": "Projeto de portfólio de [Guilherme Dalbem]({li}) · [código no GitHub]({repo})",
     },
@@ -82,6 +85,7 @@ TEXTOS = {
         "prob": "Failure probability",
         "limiar": "Decision threshold",
         "alto": "⚠️ High failure risk: prioritize inspection.",
+        "moderado": "🔶 Moderate risk: below the inspection threshold, but worth watching closely.",
         "baixo": "✅ Probably no failure: keep monitoring.",
         "aviso": "The model prioritizes inspections; it does not replace the maintenance team's judgment.",
         "fisicos": "Computed physical quantities",
@@ -97,6 +101,7 @@ TEXTOS = {
         "lote_resumo": "{n} machines scored, {k} with high failure risk.",
         "lote_baixar": "Download results",
         "rec_alto": "High risk: prioritize inspection",
+        "rec_moderado": "Moderate risk: watch closely",
         "rec_baixo": "Probably no failure",
         "rodape": "Portfolio project by [Guilherme Dalbem]({li}) · [code on GitHub]({repo})",
     },
@@ -157,22 +162,30 @@ def contribuicoes(pipeline, entrada: pd.DataFrame, t: dict) -> pd.Series:
     return serie.rename(index=rotulos)
 
 
+def texto_probabilidade(prob: float, idioma: str) -> str:
+    """Abaixo de 1% o modelo é menos preciso (tende a subestimar), então não mostra o valor exato."""
+    if prob < 0.01:
+        return "< 1%"
+    texto = f"{prob:.0%}" if prob >= 0.1 else f"{prob:.1%}"
+    return texto.replace(".", ",") if idioma == "pt" else texto
+
+
 def grafico_probabilidade(prob: float, limiar: float, t: dict, idioma: str) -> go.Figure:
     fig = go.Figure(go.Indicator(
-        mode="gauge+number",
+        mode="gauge",
         value=prob * 100,
-        number={"suffix": "%", "valueformat": ".1f"},
         gauge={
             "axis": {"range": [0, 100]},
-            "bar": {"color": "#d62728" if prob >= limiar else "#2ca02c"},
+            "bar": {"color": "#d62728" if prob >= limiar else ("#ff9f1c" if prob >= RISCO_MODERADO else "#2ca02c")},
             "threshold": {"line": {"color": "black", "width": 3}, "value": limiar * 100},
             "steps": [{"range": [0, limiar * 100], "color": "#eef6ee"},
                       {"range": [limiar * 100, 100], "color": "#fbeaea"}],
         },
         title={"text": t["prob"]},
     ))
-    fig.update_layout(height=260, margin=dict(l=20, r=20, t=50, b=10),
-                      separators=",." if idioma == "pt" else ".,")
+    fig.add_annotation(text=texto_probabilidade(prob, idioma), x=0.5, y=0.12, xref="paper", yref="paper",
+                       showarrow=False, font=dict(size=46))
+    fig.update_layout(height=260, margin=dict(l=20, r=20, t=50, b=10))
     return fig
 
 
@@ -224,7 +237,12 @@ with aba1:
     col1, col2 = st.columns([1, 1])
     with col1:
         st.plotly_chart(grafico_probabilidade(prob, limiar, t, idioma), width="stretch")
-        (st.error if prob >= limiar else st.success)(t["alto"] if prob >= limiar else t["baixo"])
+        if prob >= limiar:
+            st.error(t["alto"])
+        elif prob >= RISCO_MODERADO:
+            st.warning(t["moderado"])
+        else:
+            st.success(t["baixo"])
         st.caption(f"{t['limiar']}: {limiar:.0%}. {t['aviso']}")
     with col2:
         st.subheader(t["fisicos"])
@@ -254,7 +272,8 @@ with aba2:
             probs = pipeline.predict_proba(lote[COLUNAS])[:, 1]
             resultado = lote.assign(
                 prob_falha=probs.round(3),
-                recomendacao=np.where(probs >= limiar, t["rec_alto"], t["rec_baixo"]),
+                recomendacao=np.select([probs >= limiar, probs >= RISCO_MODERADO],
+                                       [t["rec_alto"], t["rec_moderado"]], t["rec_baixo"]),
             ).sort_values("prob_falha", ascending=False)
             st.info(t["lote_resumo"].format(n=len(resultado), k=int((probs >= limiar).sum())))
             st.dataframe(resultado, width="stretch", hide_index=True)
@@ -274,12 +293,14 @@ with aba3:
 
 | Métrica | Valor |
 | --- | --- |
-| Falhas detectadas (recall) | 85% (58 de 68) |
-| Precisão dos alertas | 72% |
-| PR-AUC | 0,885 |
-| Máquinas enviadas para inspeção | 4% |
+| Falhas detectadas (recall) | 87% (59 de 68) |
+| Precisão dos alertas | 71% |
+| PR-AUC | 0,894 |
+| Máquinas enviadas para inspeção | 4,2% |
 
-**Limiar de decisão ({limiar:.0%})** escolhido minimizando o custo, com a premissa de que perder uma falha custa 10 vezes mais que uma inspeção.
+**Probabilidades calibradas:** o risco mostrado corresponde à frequência real de falhas (quando o modelo diz 20%, cerca de 20% falham). Abaixo de 1% o modelo tende a subestimar um pouco, por isso o app mostra apenas "< 1%".
+
+**Limiar de decisão ({limiar:.0%})** escolhido minimizando o custo, com a premissa de que perder uma falha custa 10 vezes mais que uma inspeção. Com probabilidades calibradas, o valor teórico é 1/(1+10) ≈ 9%.
 
 **Limitações:** o dataset é sintético e a relação de custos é ilustrativa. A análise completa está no [repositório]({URL_REPO}).
 """)
@@ -295,12 +316,14 @@ with aba3:
 
 | Metric | Value |
 | --- | --- |
-| Failures caught (recall) | 85% (58 of 68) |
-| Alert precision | 72% |
-| PR-AUC | 0.885 |
-| Machines sent to inspection | 4% |
+| Failures caught (recall) | 87% (59 of 68) |
+| Alert precision | 71% |
+| PR-AUC | 0.894 |
+| Machines sent to inspection | 4.2% |
 
-**Decision threshold ({limiar:.0%})** chosen by minimizing cost, assuming a missed failure costs 10 times more than an inspection.
+**Calibrated probabilities:** the displayed risk matches the observed failure rate (when the model says 20%, about 20% fail). Below 1% the model tends to slightly underestimate, so the app only shows "< 1%".
+
+**Decision threshold ({limiar:.0%})** chosen by minimizing cost, assuming a missed failure costs 10 times more than an inspection. With calibrated probabilities, the theoretical value is 1/(1+10) ≈ 9%.
 
 **Limitations:** the dataset is synthetic and the cost ratio is illustrative. Full analysis in the [repository]({URL_REPO}).
 """)

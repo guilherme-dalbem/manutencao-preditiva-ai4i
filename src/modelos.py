@@ -28,8 +28,10 @@ def _preprocessador(com_fisicos: bool, escalar: bool) -> ColumnTransformer:
 def montar_pipeline(nome: str, razao_classes: float = 1.0, n_componentes: int = 4) -> Pipeline:
     """Cria um pipeline completo (atributos -> pré-processamento -> modelo).
 
-    razao_classes = negativos / positivos, usado para compensar o desbalanceamento
-    no XGBoost (scale_pos_weight).
+    razao_classes = negativos / positivos. Só é usado pela variante
+    "xgboost_fisicos_ponderado" (scale_pos_weight), mantida para mostrar no notebook
+    como o peso de classes distorce as probabilidades. O modelo final não usa peso:
+    o desbalanceamento é tratado pelo limiar de decisão.
     """
     if nome == "reg_logistica":
         passos = [
@@ -62,8 +64,9 @@ def montar_pipeline(nome: str, razao_classes: float = 1.0, n_componentes: int = 
                 ),
             ),
         ]
-    elif nome in ("xgboost", "xgboost_fisicos"):
-        com_fisicos = nome == "xgboost_fisicos"
+    elif nome in ("xgboost", "xgboost_fisicos", "xgboost_fisicos_ponderado"):
+        com_fisicos = nome != "xgboost"
+        peso = razao_classes if nome == "xgboost_fisicos_ponderado" else 1.0
         passos = ([("fisicos", AtributosFisicos())] if com_fisicos else []) + [
             ("prep", _preprocessador(com_fisicos=com_fisicos, escalar=False)),
             (
@@ -74,7 +77,7 @@ def montar_pipeline(nome: str, razao_classes: float = 1.0, n_componentes: int = 
                     learning_rate=0.05,
                     subsample=0.9,
                     colsample_bytree=0.9,
-                    scale_pos_weight=razao_classes,
+                    scale_pos_weight=peso,
                     eval_metric="aucpr",
                     n_jobs=2,
                     random_state=SEMENTE,

@@ -33,14 +33,13 @@ def main():
     X_treino, _, y_treino, _ = train_test_split(
         X, y, test_size=0.2, stratify=y, random_state=SEMENTE
     )
-    razao = (y_treino == 0).sum() / (y_treino == 1).sum()
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEMENTE)
     prob_oof = cross_val_predict(
-        montar_pipeline("xgboost_fisicos", razao), X_treino, y_treino, cv=cv, method="predict_proba"
+        montar_pipeline("xgboost_fisicos"), X_treino, y_treino, cv=cv, method="predict_proba"
     )[:, 1]
     limiar = escolher_limiar(y_treino.to_numpy(), prob_oof)
 
-    modelo = montar_pipeline("xgboost_fisicos", (y == 0).sum() / (y == 1).sum()).fit(X, y)
+    modelo = montar_pipeline("xgboost_fisicos").fit(X, y)
     SAIDA.parent.mkdir(exist_ok=True)
     joblib.dump({"pipeline": modelo, "limiar": limiar}, SAIDA)
     print(f"Modelo salvo em {SAIDA} (limiar = {limiar:.2f})")
