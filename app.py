@@ -132,9 +132,15 @@ FAIXAS = {
 
 
 # ---------------------------------------------------------------- modelo
+CAMINHO_MODELO = RAIZ / "models" / "modelo_falha.joblib"
+
+
 @st.cache_resource
-def carregar_modelo():
-    """Carrega o pipeline salvo; se não for compatível com o ambiente, treina de novo."""
+def carregar_modelo(versao: float):
+    """Carrega o pipeline salvo; se não for compatível com o ambiente, treina de novo.
+
+    `versao` (data de modificação do arquivo) faz o cache ser renovado quando o modelo muda.
+    """
     try:
         artefato = joblib.load(RAIZ / "models" / "modelo_falha.joblib")
         artefato["pipeline"].predict_proba(pd.DataFrame([CENARIOS["pt"]["Operação normal"]])[COLUNAS])
@@ -204,7 +210,7 @@ def grafico_contribuicoes(serie: pd.Series) -> go.Figure:
 # ---------------------------------------------------------------- interface
 idioma = st.sidebar.radio("Idioma / Language", ["pt", "en"], format_func=lambda x: {"pt": "Português", "en": "English"}[x], horizontal=True)
 t = TEXTOS[idioma]
-artefato = carregar_modelo()
+artefato = carregar_modelo(CAMINHO_MODELO.stat().st_mtime if CAMINHO_MODELO.exists() else 0.0)
 pipeline, limiar = artefato["pipeline"], artefato["limiar"]
 
 # Cenário escolhido preenche os controles
