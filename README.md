@@ -20,6 +20,18 @@ Com a premissa de que **deixar passar uma falha custa 10 vezes mais que uma insp
 
 ![Comparação de modelos](reports/figures/comparacao_modelos.png)
 
+## App interativo
+
+Um app em Streamlit permite testar o modelo: você ajusta as leituras dos sensores (ou escolhe um cenário de exemplo) e vê a probabilidade de falha, as grandezas físicas calculadas e **por que o modelo chegou naquele resultado** (valores SHAP do XGBoost). Também aceita um CSV com várias máquinas. Disponível em português e inglês.
+
+![App Streamlit](reports/figures/app.png)
+
+Para rodar localmente:
+
+```bash
+streamlit run app.py
+```
+
 ## Principais aprendizados
 
 1. **Conhecimento do domínio vale mais que trocar de algoritmo.** Três atributos com significado físico (potência mecânica, diferença de temperatura e esforço na ferramenta) elevaram a PR-AUC do XGBoost de **0,76 para 0,86** na validação cruzada.
@@ -55,6 +67,7 @@ Com a premissa de que **deixar passar uma falha custa 10 vezes mais que uma insp
 │   ├── modelos.py                      # pipelines comparados
 │   ├── train.py                        # treina e salva o modelo final
 │   └── predict.py                      # previsão para novas leituras
+├── app.py                              # app interativo em Streamlit
 ├── models/modelo_falha.joblib          # pipeline treinado + limiar
 ├── reports/figures/                    # gráficos gerados pelo notebook
 └── requirements.txt
@@ -90,7 +103,7 @@ O modelo **prioriza** inspeções e fala em probabilidade, não em certeza. Quem
 
 ## Ferramentas
 
-Python, pandas, NumPy, scikit-learn, XGBoost, Matplotlib, seaborn, Jupyter.
+Python, pandas, NumPy, scikit-learn, XGBoost, Matplotlib, seaborn, Plotly, Streamlit, Jupyter.
 
 ## Referência
 
@@ -108,3 +121,4 @@ Matzka, S. (2020). *Explainable Artificial Intelligence for Predictive Maintenan
 - **PCA did not help:** with only 8 informative inputs, reducing to 5 or fewer components hurt performance, and it only matched the no-PCA baseline at 7 components, barely a reduction.
 - **Decision threshold** (0.40) chosen by minimizing business cost on out-of-fold predictions, not the default 0.5.
 - Full scikit-learn pipeline saved with `joblib`; `src/predict.py` scores new raw sensor readings.
+- **Interactive Streamlit app** (PT/EN): adjust sensor readings, see the failure probability and a SHAP explanation of each prediction, or score a CSV of machines.
