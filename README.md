@@ -2,6 +2,8 @@
 
 Modelo de machine learning que estima a **probabilidade de falha** de uma máquina a partir de leituras de sensores (temperatura, rotação, torque e desgaste da ferramenta), para que a equipe de manutenção **priorize as inspeções** antes de uma parada não planejada.
 
+**[▶️ Testar o app online](https://manutencao-preditiva-guilherme-dalbem.streamlit.app/)**
+
 > *English summary at the end.*
 
 ## Resultado
@@ -22,7 +24,7 @@ Com a premissa de que **deixar passar uma falha custa 10 vezes mais que uma insp
 
 ## App interativo
 
-Um app em Streamlit permite testar o modelo: você ajusta as leituras dos sensores (ou escolhe um cenário de exemplo) e vê a probabilidade de falha, as grandezas físicas calculadas e **por que o modelo chegou naquele resultado** (valores SHAP do XGBoost). Também aceita um CSV com várias máquinas. Disponível em português e inglês.
+**[Acesse o app aqui](https://manutencao-preditiva-guilherme-dalbem.streamlit.app/)**. Um app em Streamlit permite testar o modelo: você ajusta as leituras dos sensores (ou escolhe um cenário de exemplo) e vê a probabilidade de falha, as grandezas físicas calculadas e **por que o modelo chegou naquele resultado** (valores SHAP do XGBoost). Também aceita um CSV com várias máquinas. Disponível em português e inglês.
 
 ![App Streamlit](reports/figures/app.png)
 
@@ -121,4 +123,4 @@ Matzka, S. (2020). *Explainable Artificial Intelligence for Predictive Maintenan
 - **PCA did not help:** with only 8 informative inputs, reducing to 5 or fewer components hurt performance, and it only matched the no-PCA baseline at 7 components, barely a reduction.
 - **Decision threshold** (0.40) chosen by minimizing business cost on out-of-fold predictions, not the default 0.5.
 - Full scikit-learn pipeline saved with `joblib`; `src/predict.py` scores new raw sensor readings.
-- **Interactive Streamlit app** (PT/EN): adjust sensor readings, see the failure probability and a SHAP explanation of each prediction, or score a CSV of machines.
+- **[Interactive Streamlit app](https://manutencao-preditiva-guilherme-dalbem.streamlit.app/)** (PT/EN): adjust sensor readings, see the failure probability and a SHAP explanation of each prediction, or score a CSV of machines.
